@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabase.js";
+import { Analytics } from '@vercel/analytics/react';
 
 // ─── Theme ─────────────────────────────────────────────────────────────────
 const T = {
@@ -674,6 +675,7 @@ export default function App() {
         onRiderGotRide={handleRiderGotRide}
         onDelete={deleteRide}
       />
+      <Analytics />
     </div>
   );
 }

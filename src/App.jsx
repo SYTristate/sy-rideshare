@@ -357,12 +357,13 @@ export default function App() {
     setLoading(false);
   };
 
-  const addRide = async (ride) => {
-    if (supabase) {
-      const { data, error } = await supabase.from("rides").insert([ride]).select().single();
-      if (!error) setRides(r => [data, ...r]);
-    } else setRides(r => [{ ...ride, id: Date.now() }, ...r]);
-  };
+ const addRide = async (ride) => {
+  if (supabase) {
+    const { data, error } = await supabase.from("rides").insert([ride]).select().single();
+    if (error) { alert("Failed to post ride: " + (error.message || JSON.stringify(error))); return; }
+    setRides(r => [data, ...r]);
+  } else setRides(r => [{ ...ride, id: Date.now() }, ...r]);
+};
   const updateRide = async (id, updates) => {
     if (supabase) await supabase.from("rides").update(updates).eq("id", id);
     setRides(r => r.map(x => x.id === id ? { ...x, ...updates } : x));
@@ -372,23 +373,36 @@ export default function App() {
     setRides(r => r.filter(x => x.id !== id));
   };
   const addEvent = async () => {
-    if (!newEvent.name || !newEvent.date) return;
-    if (supabase) {
-      const { data, error } = await supabase.from("events").insert([newEvent]).select().single();
-      if (!error) { setEvents(e => [...e, data]); setNewEvent({ name: "", date: "", icon: "🌸" }); }
-    } else { setEvents(e => [...e, { id: Date.now(), ...newEvent }]); setNewEvent({ name: "", date: "", icon: "🌸" }); }
-  };
+  if (!newEvent.name || !newEvent.date) return;
+  if (supabase) {
+    const { data, error } = await supabase.from("events").insert([newEvent]).select().single();
+    if (error) { alert("Failed to add event: " + (error.message || JSON.stringify(error))); return; }
+    setEvents(e => [...e, data]);
+    setNewEvent({ name: "", date: "", icon: "🌸" });
+  } else {
+    setEvents(e => [...e, { id: Date.now(), ...newEvent }]);
+    setNewEvent({ name: "", date: "", icon: "🌸" });
+    alert("⚠️ Demo mode: event added locally only and will reset on page refresh.\nTo persist events, configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your Vercel environment variables.");
+  }
+};
   const saveEditEvent = async () => {
-    if (!editingEvent) return;
-    if (supabase) await supabase.from("events").update(editEventForm).eq("id", editingEvent.id);
-    setEvents(e => e.map(x => x.id === editingEvent.id ? { ...x, ...editEventForm } : x));
-    setEditingEvent(null);
-  };
-  const deleteEvent = async (id) => {
-    if (supabase) { await supabase.from("events").delete().eq("id", id); await supabase.from("rides").delete().eq("event_id", id); }
-    setEvents(e => e.filter(x => x.id !== id));
-    setRides(r => r.filter(x => x.event_id !== id));
-  };
+  if (!editingEvent) return;
+  if (supabase) {
+    const { error } = await supabase.from("events").update(editEventForm).eq("id", editingEvent.id);
+    if (error) { alert("Failed to update event: " + (error.message || JSON.stringify(error))); return; }
+  }
+  setEvents(e => e.map(x => x.id === editingEvent.id ? { ...x, ...editEventForm } : x));
+  setEditingEvent(null);
+};
+ const deleteEvent = async (id) => {
+  if (supabase) {
+    const { error } = await supabase.from("events").delete().eq("id", id);
+    if (error) { alert("Failed to delete event: " + (error.message || JSON.stringify(error))); return; }
+    await supabase.from("rides").delete().eq("event_id", id);
+  }
+  setEvents(e => e.filter(x => x.id !== id));
+  setRides(r => r.filter(x => x.event_id !== id));
+};
 
   const startPost = (type) => {
     setRideType(type);
